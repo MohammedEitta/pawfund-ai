@@ -138,3 +138,41 @@ if submitted:
     st.caption(
         "Probabilities are model estimates, not guarantees."
     )
+
+# -------------------------------
+# Donation Simulator
+# -------------------------------
+
+st.divider()
+
+st.header("💝 Support an Animal Shelter")
+st.write(
+    "Simulate a donation to help animal shelters provide food, "
+    "medical care, and safe housing for pets."
+)
+
+shelter = st.selectbox(
+    "Choose a shelter",
+    [
+        "General Animal Shelter",
+        "Dog Rescue Center",
+        "Cat Rescue Center"
+    ]
+)
+
+donation_amount = st.number_input(
+    "Donation amount (MYR)",
+    min_value=1,
+    max_value=10000,
+    value=10,
+    step=5
+)
+
+if st.button("💝 Simulate Donation"):
+    st.success("Donation simulation completed!")
+    st.write(f"Selected shelter: {shelter}")
+    st.write(f"Simulated donation: MYR {donation_amount}")
+    st.info(
+        "This is a demo only. No real money was collected "
+        "or transferred."
+    )
