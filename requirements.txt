@@ -4,3 +4,4 @@ pandas
 catboost
 joblib
 numpy
+supabase
