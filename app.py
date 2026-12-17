@@ -11,6 +11,16 @@ def init_supabase():
     )
 
 supabase = init_supabase()
+try:
+    test_response = (
+        supabase.table("donations")
+        .select("id")
+        .limit(1)
+        .execute()
+    )
+    st.success("Supabase connection successful!")
+except Exception as e:
+    st.error(f"Supabase connection failed: {e}")
 
 # Load model and options
 package = joblib.load("petfinder_model_package.pkl")
