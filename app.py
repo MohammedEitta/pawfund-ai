@@ -151,16 +151,17 @@ if submitted:
         "Probabilities are model estimates, not guarantees."
     )
 
+
 # -------------------------------
-# Donation Simulator
+# Permanent Donation Simulator
 # -------------------------------
 
 st.divider()
-
 st.header("💝 Support an Animal Shelter")
+
 st.write(
-    "Simulate a donation to help animal shelters provide food, "
-    "medical care, and safe housing for pets."
+    "Simulate a donation to support animal shelters. "
+    "No real money is collected or transferred."
 )
 
 shelter = st.selectbox(
@@ -181,10 +182,38 @@ donation_amount = st.number_input(
 )
 
 if st.button("💝 Simulate Donation"):
-    st.success("Donation simulation completed!")
-    st.write(f"Selected shelter: {shelter}")
-    st.write(f"Simulated donation: MYR {donation_amount}")
-    st.info(
-        "This is a demo only. No real money was collected "
-        "or transferred."
+    try:
+        supabase.table("donations").insert({
+            "shelter_name": shelter,
+            "amount_myr": float(donation_amount),
+            "donation_type": "simulation"
+        }).execute()
+
+        st.success("Donation simulation saved successfully!")
+    except Exception as e:
+        st.error(f"Could not save donation: {e}")
+
+st.subheader("📊 Donation History")
+
+try:
+    response = (
+        supabase.table("donations")
+        .select("shelter_name, amount_myr, created_at")
+        .eq("donation_type", "simulation")
+        .order("created_at", desc=True)
+        .limit(100)
+        .execute()
     )
+
+    donations = pd.DataFrame(response.data)
+
+    if not donations.empty:
+        total = donations["amount_myr"].sum()
+
+        st.metric("Total Simulated Donations", f"MYR {total:,.2f}")
+        st.dataframe(donations, use_container_width=True)
+    else:
+        st.info("No simulated donations yet.")
+
+except Exception as e:
+    st.error(f"Could not load donation history: {e}")
