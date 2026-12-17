@@ -5,3 +5,4 @@ catboost
 joblib
 numpy
 supabase
+requests
