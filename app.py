@@ -148,7 +148,36 @@ st.info(
     "This tool estimates adoption speed from historical data. "
     "It does not guarantee adoption dates or predict donation amounts."
 )
+# =====================================
+# MODEL PERFORMANCE
+# =====================================
 
+st.divider()
+st.header("📈 AI Model Performance")
+
+col1, col2 = st.columns(2)
+
+with col1:
+    st.metric(
+        "Test Accuracy",
+        "36.65%"
+    )
+
+with col2:
+    st.metric(
+        "Test Macro F1",
+        "0.3076"
+    )
+
+st.write(
+    "The model uses CatBoost with 18 input features "
+    "to estimate adoption speed across five classes."
+)
+
+st.caption(
+    "Results are based on a held-out test set. "
+    "Predictions are estimates and should not be treated as guarantees."
+)
 
 # =====================================
 # 6. PET INFORMATION FORM
