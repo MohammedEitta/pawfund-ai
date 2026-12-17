@@ -1,0 +1,140 @@
+
+import streamlit as st
+import pandas as pd
+import joblib
+import json
+
+st.set_page_config(
+    page_title="PawFund AI",
+    page_icon="🐾",
+    layout="wide"
+)
+
+# Load model and options
+package = joblib.load("petfinder_model_package.pkl")
+
+model = package["model"]
+features = package["features"]
+categorical_features = package["categorical_features"]
+
+with open("feature_options.json", "r") as f:
+    feature_options = json.load(f)
+
+labels = {
+    0: "Same day",
+    1: "Within 1–7 days",
+    2: "Within 8–30 days",
+    3: "Within 31–90 days",
+    4: "Not adopted after 100 days"
+}
+
+st.title("🐾 PawFund AI")
+st.subheader("AI-powered pet adoption support")
+
+st.write(
+    "Explore an adoption-speed prediction for a pet "
+    "and discover how data can support animal shelters."
+)
+
+st.info(
+    "This tool estimates adoption speed from historical data. "
+    "It does not guarantee adoption dates or predict donation amounts."
+)
+
+st.header("Enter Pet Information")
+
+with st.form("pet_form"):
+
+    col1, col2 = st.columns(2)
+
+    with col1:
+        pet_type = st.selectbox(
+            "Pet Type",
+            ["1", "2"],
+            format_func=lambda x: "Dog" if x == "1" else "Cat"
+        )
+
+        age = st.number_input("Age (months)", 1, 300, 12)
+
+        breed1 = st.selectbox("Primary Breed", feature_options["Breed1"])
+        breed2 = st.selectbox("Secondary Breed", feature_options["Breed2"])
+
+        gender = st.selectbox("Gender", feature_options["Gender"])
+
+        quantity = st.number_input("Number of pets", 1, 50, 1)
+        fee = st.number_input("Adoption fee", 0, 10000, 0)
+
+        photo_amt = st.number_input("Number of photos", 0, 30, 3)
+        video_amt = st.number_input("Number of videos", 0, 10, 0)
+
+    with col2:
+        color1 = st.selectbox("Primary Color", feature_options["Color1"])
+        color2 = st.selectbox("Secondary Color", feature_options["Color2"])
+        color3 = st.selectbox("Additional Color", feature_options["Color3"])
+
+        maturity = st.selectbox(
+            "Maturity Size",
+            feature_options["MaturitySize"]
+        )
+
+        fur = st.selectbox("Fur Length", feature_options["FurLength"])
+        vaccinated = st.selectbox("Vaccinated", feature_options["Vaccinated"])
+        dewormed = st.selectbox("Dewormed", feature_options["Dewormed"])
+        sterilized = st.selectbox("Sterilized", feature_options["Sterilized"])
+        health = st.selectbox("Health", feature_options["Health"])
+
+    submitted = st.form_submit_button(
+        "Predict Adoption Speed",
+        use_container_width=True
+    )
+
+if submitted:
+
+    pet_data = {
+        "Type": pet_type,
+        "Age": age,
+        "Breed1": breed1,
+        "Breed2": breed2,
+        "Gender": gender,
+        "Color1": color1,
+        "Color2": color2,
+        "Color3": color3,
+        "MaturitySize": maturity,
+        "FurLength": fur,
+        "Vaccinated": vaccinated,
+        "Dewormed": dewormed,
+        "Sterilized": sterilized,
+        "Health": health,
+        "Quantity": quantity,
+        "Fee": fee,
+        "VideoAmt": video_amt,
+        "PhotoAmt": photo_amt
+    }
+
+    input_df = pd.DataFrame([pet_data], columns=features)
+
+    for col in categorical_features:
+        input_df[col] = input_df[col].astype(str)
+
+    prediction = int(model.predict(input_df)[0][0])
+    probabilities = model.predict_proba(input_df)[0]
+
+    st.success("Prediction completed!")
+
+    st.subheader("Predicted Adoption Speed")
+    st.title(labels[prediction])
+
+    st.subheader("Class Probabilities")
+
+    probability_df = pd.DataFrame({
+        "Adoption Speed": [labels[i] for i in range(5)],
+        "Probability": probabilities
+    })
+
+    st.bar_chart(
+        probability_df.set_index("Adoption Speed")
+    )
+
+    st.caption(
+        "Probabilities are model estimates, not guarantees."
+    )
