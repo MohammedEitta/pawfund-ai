@@ -178,7 +178,34 @@ st.caption(
     "Results are based on a held-out test set. "
     "Predictions are estimates and should not be treated as guarantees."
 )
+st.subheader("Performance by Adoption Speed")
 
+performance_data = pd.DataFrame({
+    "Adoption Speed": [
+        "Same day",
+        "Within 1–7 days",
+        "Within 8–30 days",
+        "Within 31–90 days",
+        "Not adopted after 100 days"
+    ],
+    "F1-score": [
+        0.099,
+        0.362,
+        0.251,
+        0.301,
+        0.525
+    ]
+})
+
+st.dataframe(
+    performance_data,
+    use_container_width=True,
+    hide_index=True
+)
+
+st.bar_chart(
+    performance_data.set_index("Adoption Speed")
+)
 # =====================================
 # 6. PET INFORMATION FORM
 # =====================================
