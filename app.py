@@ -5,7 +5,6 @@ import joblib
 import json
 import socket
 import requests
-from supabase import create_client
 
 
 # =====================================
@@ -20,124 +19,109 @@ st.set_page_config(
 
 
 # =====================================
-# 2. SUPABASE CONFIGURATION
+# 2. SUPABASE SETTINGS
 # =====================================
-
-SUPABASE_URL = st.secrets["SUPABASE_URL"].rstrip("/")
-SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
-
-
-# =====================================
-# 3. DNS TEST
-# =====================================
-
-st.write("### Connection Diagnostics")
 
 try:
-    supabase_host = SUPABASE_URL.split("://", 1)[-1].split("/", 1)[0]
+    SUPABASE_URL = st.secrets["SUPABASE_URL"].rstrip("/")
+    SUPABASE_KEY = st.secrets["SUPABASE_KEY"]
 
-    supabase_ip = socket.gethostbyname(supabase_host)
+except Exception:
+    st.error("Supabase settings are missing. Check Streamlit Secrets.")
+    st.stop()
 
-    st.success(f"DNS successful: {supabase_ip}")
 
-except Exception as e:
-    st.error(f"DNS failed: {repr(e)}")
+API_URL = f"{SUPABASE_URL}/rest/v1/donations"
+
+API_HEADERS = {
+    "apikey": SUPABASE_KEY,
+    "Content-Type": "application/json",
+    "Accept": "application/json"
+}
 
 
 # =====================================
-# 4. DIRECT REST API TEST
+# 3. SUPABASE CONNECTION TEST
 # =====================================
 
-def test_supabase_api():
+st.write("### Database Connection")
 
-    try:
-        response = requests.get(
-            f"{SUPABASE_URL}/rest/v1/donations",
-            params={
-                "select": "id",
-                "limit": "1"
-            },
-            headers={
-                "apikey": SUPABASE_KEY,
-                "Authorization": f"Bearer {SUPABASE_KEY}"
-            },
-            timeout=20
+database_available = False
+
+
+try:
+    hostname = SUPABASE_URL.split("://", 1)[-1].split("/", 1)[0]
+    socket.gethostbyname(hostname)
+
+    response = requests.get(
+        API_URL,
+        params={
+            "select": "id",
+            "limit": "1"
+        },
+        headers=API_HEADERS,
+        timeout=20
+    )
+
+    if response.status_code == 200:
+        database_available = True
+        st.success("Supabase database connected successfully!")
+
+    elif response.status_code == 401:
+        st.error(
+            "Authentication failed (401). "
+            "Check that SUPABASE_KEY is the current Publishable key "
+            "from the same Supabase project."
         )
+        st.caption(response.text[:500])
 
-        return response
+    elif response.status_code == 403:
+        st.error(
+            "Access denied (403). Check the donations table RLS policies."
+        )
+        st.caption(response.text[:500])
 
-    except requests.exceptions.RequestException as e:
-        st.error(f"REST API connection failed: {repr(e)}")
-        return None
-
-
-api_response = test_supabase_api()
-
-if api_response is not None:
-
-    st.write("Direct API status:", api_response.status_code)
-
-    if api_response.status_code == 200:
-        st.success("Supabase REST API connected successfully!")
-
-    elif api_response.status_code == 401:
-        st.error("API key authentication failed. Check SUPABASE_KEY.")
-
-    elif api_response.status_code == 404:
-        st.error("Table or API endpoint not found. Check the donations table.")
-
-    elif api_response.status_code == 403:
-        st.error("Access denied. Check your Row Level Security policies.")
+    elif response.status_code == 404:
+        st.error(
+            "Donations table or REST endpoint was not found."
+        )
+        st.caption(response.text[:500])
 
     else:
         st.error(
-            f"Supabase API returned {api_response.status_code}: "
-            f"{api_response.text[:300]}"
+            f"Supabase returned HTTP {response.status_code}."
         )
+        st.caption(response.text[:500])
 
-
-# =====================================
-# 5. SUPABASE CLIENT
-# =====================================
-
-@st.cache_resource
-def init_supabase():
-
-    return create_client(
-        SUPABASE_URL,
-        SUPABASE_KEY
-    )
-
-
-try:
-    supabase = init_supabase()
-    supabase_available = True
+except requests.exceptions.RequestException as e:
+    st.error(f"Network connection failed: {str(e)}")
 
 except Exception as e:
-    supabase = None
-    supabase_available = False
-    st.error(f"Supabase client initialization failed: {repr(e)}")
+    st.error(f"Connection test failed: {str(e)}")
 
 
 # =====================================
-# 6. LOAD MACHINE LEARNING MODEL
+# 4. LOAD MACHINE LEARNING MODEL
 # =====================================
 
 @st.cache_resource
 def load_model_package():
-
     return joblib.load("petfinder_model_package.pkl")
 
 
-package = load_model_package()
+try:
+    package = load_model_package()
 
-model = package["model"]
-features = package["features"]
-categorical_features = package["categorical_features"]
+    model = package["model"]
+    features = package["features"]
+    categorical_features = package["categorical_features"]
 
+    with open("feature_options.json", "r") as f:
+        feature_options = json.load(f)
 
-with open("feature_options.json", "r") as f:
-    feature_options = json.load(f)
+except Exception as e:
+    st.error(f"Could not load the AI model: {str(e)}")
+    st.stop()
 
 
 labels = {
@@ -150,7 +134,7 @@ labels = {
 
 
 # =====================================
-# 7. APP HEADER
+# 5. APP HEADER
 # =====================================
 
 st.title("🐾 PawFund AI")
@@ -169,7 +153,7 @@ st.info(
 
 
 # =====================================
-# 8. PET INFORMATION
+# 6. PET INFORMATION FORM
 # =====================================
 
 st.header("Enter Pet Information")
@@ -191,15 +175,18 @@ with st.form("pet_form"):
         )
 
         breed1 = st.selectbox(
-            "Primary Breed", feature_options["Breed1"]
+            "Primary Breed",
+            feature_options["Breed1"]
         )
 
         breed2 = st.selectbox(
-            "Secondary Breed", feature_options["Breed2"]
+            "Secondary Breed",
+            feature_options["Breed2"]
         )
 
         gender = st.selectbox(
-            "Gender", feature_options["Gender"]
+            "Gender",
+            feature_options["Gender"]
         )
 
         quantity = st.number_input(
@@ -221,39 +208,48 @@ with st.form("pet_form"):
     with col2:
 
         color1 = st.selectbox(
-            "Primary Color", feature_options["Color1"]
+            "Primary Color",
+            feature_options["Color1"]
         )
 
         color2 = st.selectbox(
-            "Secondary Color", feature_options["Color2"]
+            "Secondary Color",
+            feature_options["Color2"]
         )
 
         color3 = st.selectbox(
-            "Additional Color", feature_options["Color3"]
+            "Additional Color",
+            feature_options["Color3"]
         )
 
         maturity = st.selectbox(
-            "Maturity Size", feature_options["MaturitySize"]
+            "Maturity Size",
+            feature_options["MaturitySize"]
         )
 
         fur = st.selectbox(
-            "Fur Length", feature_options["FurLength"]
+            "Fur Length",
+            feature_options["FurLength"]
         )
 
         vaccinated = st.selectbox(
-            "Vaccinated", feature_options["Vaccinated"]
+            "Vaccinated",
+            feature_options["Vaccinated"]
         )
 
         dewormed = st.selectbox(
-            "Dewormed", feature_options["Dewormed"]
+            "Dewormed",
+            feature_options["Dewormed"]
         )
 
         sterilized = st.selectbox(
-            "Sterilized", feature_options["Sterilized"]
+            "Sterilized",
+            feature_options["Sterilized"]
         )
 
         health = st.selectbox(
-            "Health", feature_options["Health"]
+            "Health",
+            feature_options["Health"]
         )
 
     submitted = st.form_submit_button(
@@ -263,7 +259,7 @@ with st.form("pet_form"):
 
 
 # =====================================
-# 9. MACHINE LEARNING PREDICTION
+# 7. MACHINE LEARNING PREDICTION
 # =====================================
 
 if submitted:
@@ -324,7 +320,7 @@ if submitted:
 
 
 # =====================================
-# 10. DONATION SIMULATOR
+# 8. DONATION SIMULATOR
 # =====================================
 
 st.divider()
@@ -355,103 +351,151 @@ donation_amount = st.number_input(
 
 
 # =====================================
-# 11. SAVE DONATION
+# 9. SAVE SIMULATED DONATION
 # =====================================
 
 if st.button("💝 Simulate Donation"):
 
-    if not supabase_available:
-
-        st.error("Database connection is unavailable.")
-
-    elif api_response is None or api_response.status_code != 200:
+    if not database_available:
 
         st.error(
-            "Cannot save donation because the REST API test failed."
+            "Donation cannot be saved because the database is unavailable."
         )
 
     else:
 
         try:
 
-            result = (
-                supabase.table("donations")
-                .insert({
-                    "shelter_name": shelter,
-                    "amount_myr": float(donation_amount),
-                    "donation_type": "simulation"
-                })
-                .execute()
+            donation_data = {
+                "shelter_name": shelter,
+                "amount_myr": float(donation_amount),
+                "donation_type": "simulation"
+            }
+
+            save_response = requests.post(
+                API_URL,
+                headers={
+                    **API_HEADERS,
+                    "Prefer": "return=representation"
+                },
+                json=donation_data,
+                timeout=20
             )
 
-            st.success(
-                "Donation simulation saved successfully!"
-            )
+            if save_response.status_code in (200, 201):
 
-        except Exception as e:
+                st.success(
+                    "Donation simulation saved successfully!"
+                )
 
-            st.error(
-                f"Could not save donation: {repr(e)}"
-            )
+                st.info(
+                    "This is a simulated transaction. "
+                    "No real money was collected or transferred."
+                )
+
+            elif save_response.status_code == 401:
+
+                st.error("Authentication failed while saving donation.")
+                st.caption(save_response.text[:500])
+
+            elif save_response.status_code == 403:
+
+                st.error(
+                    "Permission denied. Check the INSERT policy for donations."
+                )
+                st.caption(save_response.text[:500])
+
+            else:
+
+                st.error(
+                    f"Could not save donation. "
+                    f"HTTP {save_response.status_code}"
+                )
+
+                st.caption(save_response.text[:500])
+
+        except requests.exceptions.RequestException as e:
+
+            st.error(f"Network error while saving donation: {str(e)}")
 
 
 # =====================================
-# 12. DONATION HISTORY
+# 10. DONATION HISTORY
 # =====================================
 
 st.subheader("📊 Donation History")
 
-if supabase_available:
+if database_available:
 
     try:
 
-        response = (
-            supabase.table("donations")
-            .select("shelter_name, amount_myr, created_at")
-            .eq("donation_type", "simulation")
-            .order("created_at", desc=True)
-            .limit(100)
-            .execute()
+        history_response = requests.get(
+            API_URL,
+            params={
+                "select": "shelter_name,amount_myr,created_at",
+                "donation_type": "eq.simulation",
+                "order": "created_at.desc",
+                "limit": "100"
+            },
+            headers=API_HEADERS,
+            timeout=20
         )
 
-        donations = pd.DataFrame(response.data)
+        if history_response.status_code == 200:
 
-        if not donations.empty:
+            donation_records = history_response.json()
 
-            total = donations["amount_myr"].sum()
+            donations = pd.DataFrame(donation_records)
 
-            st.metric(
-                "Total Simulated Donations",
-                f"MYR {total:,.2f}"
-            )
+            if not donations.empty:
 
-            st.dataframe(
-                donations,
-                use_container_width=True
-            )
+                donations["amount_myr"] = pd.to_numeric(
+                    donations["amount_myr"]
+                )
+
+                total = donations["amount_myr"].sum()
+
+                st.metric(
+                    "Total Simulated Donations",
+                    f"MYR {total:,.2f}"
+                )
+
+                st.dataframe(
+                    donations,
+                    use_container_width=True
+                )
+
+            else:
+
+                st.info("No simulated donations yet.")
 
         else:
 
-            st.info("No simulated donations yet.")
+            st.error(
+                f"Could not load donation history. "
+                f"HTTP {history_response.status_code}"
+            )
 
-    except Exception as e:
+            st.caption(history_response.text[:500])
 
-        st.error(
-            f"Could not load donation history: {repr(e)}"
-        )
+    except requests.exceptions.RequestException as e:
+
+        st.error(f"Could not retrieve donation history: {str(e)}")
 
 else:
 
-    st.warning("Donation history is currently unavailable.")
+    st.warning(
+        "Donation history is unavailable until the database connection works."
+    )
 
 
 # =====================================
-# 13. FOOTER
+# 11. FOOTER
 # =====================================
 
 st.divider()
 
 st.caption(
-    "PawFund AI | AI-powered adoption support and "
-    "simulated donations. No real money is collected."
+    "PawFund AI | AI-powered adoption support and simulated donations. "
+    "No real money is collected or transferred."
 )
