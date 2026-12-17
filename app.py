@@ -1,7 +1,8 @@
-
+import streamlit as st
+import pandas as pd
+import joblib
+import json
 from supabase import create_client
-
-# Connect to Supabase
 @st.cache_resource
 def init_supabase():
     return create_client(
@@ -10,17 +11,6 @@ def init_supabase():
     )
 
 supabase = init_supabase()
-
-import streamlit as st
-import pandas as pd
-import joblib
-import json
-
-st.set_page_config(
-    page_title="PawFund AI",
-    page_icon="🐾",
-    layout="wide"
-)
 
 # Load model and options
 package = joblib.load("petfinder_model_package.pkl")
