@@ -1,3 +1,4 @@
+
 import streamlit as st
 import pandas as pd
 import joblib
@@ -104,7 +105,7 @@ except Exception as e:
 
 @st.cache_resource
 def load_model_package():
-    return joblib.load("petfinder_model_package.pkl")
+    return joblib.load("pawfund_sqrtbalanced_model_package.pkl")
 
 
 try:
@@ -148,8 +149,10 @@ st.info(
     "This tool estimates adoption speed from historical data. "
     "It does not guarantee adoption dates or predict donation amounts."
 )
+
+
 # =====================================
-# MODEL PERFORMANCE
+# 6. MODEL PERFORMANCE
 # =====================================
 
 st.divider()
@@ -159,25 +162,26 @@ col1, col2 = st.columns(2)
 
 with col1:
     st.metric(
-        "Test Accuracy",
-        "36.65%"
+        "Validation Accuracy",
+        "38.65%"
     )
 
 with col2:
     st.metric(
-        "Test Macro F1",
-        "0.3076"
+        "Validation Macro F1",
+        "0.3220"
     )
 
 st.write(
-    "The model uses CatBoost with 18 input features "
+    "The SqrtBalanced CatBoost model uses 18 input features "
     "to estimate adoption speed across five classes."
 )
 
 st.caption(
-    "Results are based on a held-out test set. "
-    "Predictions are estimates and should not be treated as guarantees."
+    "Results are based on the validation split. "
+    "They are estimates and should not be treated as guarantees."
 )
+
 st.subheader("Performance by Adoption Speed")
 
 performance_data = pd.DataFrame({
@@ -189,11 +193,11 @@ performance_data = pd.DataFrame({
         "Not adopted after 100 days"
     ],
     "F1-score": [
-        0.099,
-        0.362,
-        0.251,
-        0.301,
-        0.525
+        0.12,
+        0.38,
+        0.33,
+        0.26,
+        0.52
     ]
 })
 
@@ -206,8 +210,10 @@ st.dataframe(
 st.bar_chart(
     performance_data.set_index("Adoption Speed")
 )
+
+
 # =====================================
-# 6. PET INFORMATION FORM
+# 7. PET INFORMATION FORM
 # =====================================
 
 st.header("Enter Pet Information")
@@ -313,7 +319,7 @@ with st.form("pet_form"):
 
 
 # =====================================
-# 7. MACHINE LEARNING PREDICTION
+# 8. MACHINE LEARNING PREDICTION
 # =====================================
 
 if submitted:
@@ -374,7 +380,7 @@ if submitted:
 
 
 # =====================================
-# 8. DONATION SIMULATOR
+# 9. DONATION SIMULATOR
 # =====================================
 
 st.divider()
@@ -405,7 +411,7 @@ donation_amount = st.number_input(
 
 
 # =====================================
-# 9. SAVE SIMULATED DONATION
+# 10. SAVE SIMULATED DONATION
 # =====================================
 
 if st.button("💝 Simulate Donation"):
@@ -474,7 +480,7 @@ if st.button("💝 Simulate Donation"):
 
 
 # =====================================
-# 10. DONATION DASHBOARD AND HISTORY
+# 11. DONATION DASHBOARD AND HISTORY
 # =====================================
 
 st.divider()
@@ -588,7 +594,7 @@ else:
 
 
 # =====================================
-# 11. FOOTER
+# 12. FOOTER
 # =====================================
 
 st.divider()
